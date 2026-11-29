@@ -73,7 +73,7 @@ const SOORT_TICKET=['DNV','Afwerking','Klacht','Vraag'];
 const tkKlas={DNV:'s-Dnv',Afwerking:'s-Afwerking',Klacht:'s-Klacht',Vraag:'s-Vraag'};
 
 const S={user:null,profiel:null,view:'home',tab:'klant',dossierId:null,wpId:null,orderId:null,orderBack:'orders',ficheId:null,q:'',plan:false,crew:true,wkSel:null,week:maandag(new Date()),all:false,authMode:'in',tkFilter:'',tkAf:false,
-  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{},oEdit:{}};
+  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{},oEdit:{},lFase:'Klant',lStatus:'',lZoek:'',lSort:'nummer'};
 
 /* Hulpjes */
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -133,7 +133,7 @@ const sKleur={'Te bestellen':'var(--red)','Probleem':'var(--red)','Geleverd':'va
 const gepland=w=>{const p=planVan(w.id);if(w.klaar)return'Afgerond';if(!p.length)return'Nog niet ingepland';const n=[...new Set(p.map(x=>S.personen.find(q=>q.id===x.persoon_id)?.naam))].join(', ');const u=[...new Set(p.map(x=>x.dag+x.dagdeel))].sort(volgorde);return n+' · '+(u.length>4?nl(u[0])+' tot '+nl(u[u.length-1]):u.map(x=>nl(x.slice(0,10))+' '+x.slice(10)).join(', '))};
 
 /* Schermen */
-function kop(){const nav=[['home','Dashboard'],['week','Agenda'],['orders','Orders'],['tickets','Tickets'],['nieuw','Nieuw dossier']];
+function kop(){const nav=[['home','Dashboard'],['week','Agenda'],['lijsten','Lijsten'],['orders','Orders'],['tickets','Tickets'],['nieuw','Nieuw dossier']];
   const q=S.q.trim().toLowerCase();const hits=q?S.dossiers.filter(d=>(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')).toLowerCase().includes(q)).slice(0,8):[];
   return `<header><button class="brand" data-a="go" data-v="home">ERP schrijnwerk<small>Testversie met verzonnen data</small></button>
   <div class="search"><input id="q" type="text" aria-label="Zoek een dossier" placeholder="Zoek op klant, dossiernummer of gemeente" value="${esc(S.q)}" autocomplete="off">
@@ -254,6 +254,23 @@ function ticketKaart(t){const[s,kl]=ticketSignaal(t);const or=ordersTicket(t.id)
   <div class="sub"><span class="small muted">Nabestellingen</span>${or.map(o=>`<div class="between"><span>${esc(o.naam)} · ${esc(o.leverancier||levNaam(o.leverancier_id)||'leverancier ?')}</span><span class="row"><span style="color:${sKleur[o.status]};font-weight:600">${esc(o.status)}</span>${o.verwacht?`<span class="small muted">verwacht ${nl(o.verwacht)}</span>`:''}<button class="btn" data-a="oedit" data-id="${o.id}">${S.oEdit[o.id]?'Sluiten':'Bewerken'}</button></span></div>${S.oEdit[o.id]?orderEdit(o):''}`).join('')||'<span class="small muted">Geen materiaal nodig.</span>'}
   ${t.opgelost_op?'':`<form class="row" data-f="nabest"><input type="hidden" name="tid" value="${t.id}"><input class="grow" name="naam" type="text" aria-label="Nabestelling" placeholder="Materiaal, bv. tochtborstel" required><select name="lev" aria-label="Leverancier">${levOpties()}</select><button class="btn">Nabestelling</button></form>`}</div></section>`}
 
+function vLijsten(){const alle=S.dossiers;const f=S.lFase,st=S.lStatus,q=S.lZoek.trim().toLowerCase();
+  const inFase=alle.filter(d=>!f||d.fase===f);
+  const stats=[...S.statussen].filter(x=>!f||x.fase===f).sort((a,b)=>FASEN.indexOf(a.fase)-FASEN.indexOf(b.fase)||a.volgorde-b.volgorde);
+  const tel=n=>inFase.filter(d=>d.status===n).length;const zonder=inFase.filter(d=>!d.status).length;
+  const oOpen=id=>ordersDos(id).filter(o=>o.status!=='Geleverd'&&o.status!=='Annulatie').length,tOpen=id=>ticketsVan(id).filter(t=>!t.opgelost_op).length;
+  let lijst=inFase.filter(d=>(!st||(st==='—'?!d.status:d.status===st))&&(!q||(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')+' '+(d.omschrijving||'')).toLowerCase().includes(q)));
+  const srt={nummer:(a,b)=>a.nummer<b.nummer?-1:1,gemeente:(a,b)=>(a.gemeente||'')<(b.gemeente||'')?-1:1,uren:(a,b)=>(b.geschatte_uren||0)-(a.geschatte_uren||0),klant:(a,b)=>klant(a).naam<klant(b).naam?-1:1}[S.lSort];lijst.sort(srt);
+  const uren=lijst.reduce((s,d)=>s+(Number(d.geschatte_uren)||0),0);
+  const chip=(v,l,n)=>`<button class="btn ${st===v?'primary':''}" data-a="lstatus" data-v="${esc(v)}">${esc(l)} <span class="small">(${n})</span></button>`;
+  return `<div class="between"><h1>Lijsten</h1><div class="row"><label class="row">Fase<select data-c="lfase"><option value="">Alle</option>${FASEN.map(x=>`<option ${x===f?'selected':''}>${x}</option>`).join('')}</select></label>
+  <input type="text" data-c="lzoek" aria-label="Zoek in lijst" placeholder="Zoek klant, nummer, gemeente" value="${esc(S.lZoek)}">
+  <label class="row">Sorteer<select data-c="lsort">${[['nummer','Dossiernummer'],['klant','Klant'],['gemeente','Gemeente'],['uren','Meeste uren']].map(([v,l])=>`<option value="${v}" ${v===S.lSort?'selected':''}>${l}</option>`).join('')}</select></label></div></div>
+  <section class="card"><div class="row">${chip('','Alle',inFase.length)}${stats.map(x=>chip(x.naam,(f?'':x.fase+' · ')+x.naam,tel(x.naam))).join('')}${zonder?chip('—','Zonder status',zonder):''}</div></section>
+  <section class="card"><div class="between"><span><b>${lijst.length}</b> dossier(s)${uren?` · <b>${komma(Math.round(uren*10)/10)} u</b> geschat (± ${komma(Math.round(uren/16*10)/10)} ploegdagen van 2 man)`:''}</span></div>
+  <div class="scroll"><table><thead><tr><th>Dossier</th><th>Klant</th><th>Gemeente</th><th>Omschrijving</th><th>Fase · status</th><th>Uren</th><th>Open orders</th><th>Open tickets</th><th></th></tr></thead><tbody>
+  ${lijst.map(d=>`<tr><td class="nw"><b>${esc(d.nummer)}</b></td><td>${esc(klant(d).naam)}</td><td>${esc(d.gemeente||'')}</td><td>${esc(d.omschrijving||'')}${d.materiaal?` <span class="small muted">· ${esc(d.materiaal)}</span>`:''}</td><td class="nw">${esc(d.fase)}${d.status?' · '+esc(d.status):''}</td><td>${d.geschatte_uren!=null?komma(d.geschatte_uren):'—'}</td><td>${oOpen(d.id)||'—'}</td><td>${tOpen(d.id)||'—'}</td><td><button class="btn" data-a="dossier" data-id="${d.id}">Open</button></td></tr>`).join('')||'<tr><td colspan="9" class="muted">Geen dossiers met deze filter.</td></tr>'}</tbody></table></div></section>`}
+
 function vTickets(){const f=S.tkFilter;const lijst=S.tickets.filter(t=>dos(t.dossier_id)&&(S.tkAf||!t.opgelost_op)&&(!f||t.soort===f)).sort((a,b)=>(a.gemeld_op||'9')<(b.gemeld_op||'9')?-1:1);
   return `<div class="between"><h1>Tickets</h1><div class="row"><label class="row">Soort<select data-c="tkfilter"><option value="">Alle</option>${SOORT_TICKET.map(s=>`<option ${s===f?'selected':''}>${s}</option>`).join('')}</select></label><label class="row"><input type="checkbox" data-c="tkaf" ${S.tkAf?'checked':''}> Ook opgeloste</label></div></div>
   <section class="card"><div class="scroll"><table><thead><tr><th>Klant</th><th>Gemeente</th><th>Soort</th><th>Wat</th><th>Gemeld</th><th>Stand</th><th></th></tr></thead><tbody>${lijst.map(t=>{const d=dos(t.dossier_id),[s,kl]=ticketSignaal(t);return `<tr><td><b>${esc(klant(d).naam)}</b><div class="small muted">${esc(d.nummer)}</div></td><td>${esc(d.gemeente)}</td><td><span class="chip ${tkKlas[t.soort]}">${esc(t.soort)}</span></td><td>${esc(t.omschrijving)}</td><td>${nl(t.gemeld_op)}</td><td class="nw" style="color:${kl};font-weight:600">${esc(s)}</td><td><button class="btn" data-a="dossier" data-id="${d.id}" data-tab="tickets">Open dossier</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Geen tickets.</td></tr>'}</tbody></table></div><p class="small muted">${lijst.length} ticket(s)</p></section>`}
@@ -329,7 +346,7 @@ function vLogin(fout){return `<div class="login"><div class="card"><h1>ERP schri
 
 function render(){const a=document.getElementById('app');if(!S.user){a.innerHTML=vLogin(S.authFout);return}
   if(!S.profiel){a.innerHTML=`<div class="login"><div class="card"><h2>Geen toegang</h2><p>Dit e-mailadres is niet uitgenodigd.</p><button class="btn" data-a="uit">Afmelden</button></div></div>`;return}
-  const v={home:vHome,nieuw:vNieuw,dossier:vDossier,orders:vOrders,tickets:vTickets,order:vOrder,week:vWeek,fiche:vFiche}[S.view]||vHome;
+  const v={home:vHome,nieuw:vNieuw,dossier:vDossier,orders:vOrders,tickets:vTickets,lijsten:vLijsten,order:vOrder,week:vWeek,fiche:vFiche}[S.view]||vHome;
   const y=scrollY;a.innerHTML=kop()+`<main>${v()}</main>`;scrollTo(0,y)}
 
 /* Acties */
@@ -354,6 +371,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='opmeting'){const d=dos(S.dossierId);await zet('dossiers',S.dossiers,d.id,{opmeting_af:!d.opmeting_af})}
   else if(a==='wpklaar'){const w=S.werkposten.find(x=>x.id===S.wpId);await zet('werkposten',S.werkposten,w.id,{klaar:!w.klaar})}
   else if(a==='nieuwewp')await nieuweWp(b.dataset.s);
+  else if(a==='lstatus'){S.lStatus=b.dataset.v;render()}
   else if(a==='oedit'){S.oEdit[id]=!S.oEdit[id];render()}
   else if(a==='naarorder'){const o=S.orders.find(x=>x.id===id);S.oEdit[id]=true;open(o.dossier_id,o.ticket_id?'tickets':'orders')}
   else if(a==='posopen'){S.open[id]=!S.open[id];render()}
@@ -390,6 +408,9 @@ document.addEventListener('change',async e=>{const c=e.target.dataset.c;if(!c)re
   else if(c==='move'){const o=S.orders.find(x=>x.id===id),oud=S.werkposten.find(x=>x.id===o.werkpost_id);const w={werkpost_id:v||null};if(oud)w.herkomst='Verschoven van '+oud.soort.toLowerCase();await zet('orders',S.orders,id,w);toast(v?'Order gekoppeld aan werkpost':'Order hangt nu alleen aan het dossier')}
   else if(c==='fase'){const eerste=S.statussen.filter(s=>s.fase===v).sort((a,b)=>a.volgorde-b.volgorde)[0];await zet('dossiers',S.dossiers,S.dossierId,{fase:v,status:eerste?eerste.naam:null})}
   else if(c==='dstatus')await zet('dossiers',S.dossiers,S.dossierId,{status:v||null});
+  else if(c==='lfase'){S.lFase=v;S.lStatus='';render()}
+  else if(c==='lsort'){S.lSort=v;render()}
+  else if(c==='lzoek'){S.lZoek=v;render()}
   else if(c==='o_tekst'){const k=t.dataset.k,x=v.trim();if(k==='naam'&&!x){toast('Omschrijving mag niet leeg zijn',true);render();return}await zet('orders',S.orders,id,{[k]:x||null})}
   else if(c==='o_kies')await zet('orders',S.orders,id,{[t.dataset.k]:v});
   else if(c==='o_lev')await zet('orders',S.orders,id,{leverancier_id:v||null,leverancier:v?levNaam(v):null});
