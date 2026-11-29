@@ -166,9 +166,14 @@ function vHome(){const ac=[];S.dossiers.forEach(d=>actiesVan(d).forEach(t=>ac.pu
   <form class="row" data-f="taak"><input class="grow" name="tekst" type="text" aria-label="Nieuwe taak" placeholder="Nieuwe taak" required><button class="btn">Toevoegen</button></form></section>
   <section class="card"><h2>Laatst geopend</h2>${recent.map(id=>dos(id)).filter(Boolean).map(d=>`<button class="line" data-a="dossier" data-id="${d.id}"><b>${esc(klant(d).naam)}</b><span class="small muted">${esc(d.nummer)}</span></button>`).join('')||'<p class="muted">Nog niets geopend.</p>'}</section></div></div>`}
 
+/* Dossiernummer: initialen klant + jaar + volgnummer + initialen verkoper, bv. AE260125NH */
+const nrVoorbeeld=(k,v)=>(k||'··').toUpperCase()+String(new Date().getFullYear()).slice(2)+'####'+(v||'··').toUpperCase();
+function klantIni(naam){const w=(naam||'').trim().replace(/\s*[-&]\s*|\s+en\s+/gi,' ').split(/\s+/).filter(x=>x&&!/^(van|de|der|den|le|la|du|vd|v\.?d\.?)$/i.test(x));if(!w.length)return'';if(w.length===1)return w[0][0].toUpperCase();return(w[w.length-1][0]+w[0][0]).toUpperCase()}
 function vNieuw(){return `<h1>Nieuw dossier</h1><section class="card" style="max-width:560px"><form class="form" data-f="nieuw">
   <label>Naam klant<input name="naam" type="text" required></label><label>Gsm<input name="gsm" type="text"></label><label>Telefoon<input name="telefoon" type="text"></label><label>E-mail<input name="email" type="email"></label><label>Facturatieadres<input name="fact" type="text"></label><label>Werfadres<input name="werf" type="text" required></label><label>Gemeente<input name="gemeente" type="text" required></label>
-  <label>Dossiernummer<input name="nummer" type="text" required value="${new Date().getFullYear()}-"></label><label>Omschrijving<input name="oms" type="text" placeholder="bv. 8 elementen"></label>
+  <label>Verkoper<select name="verkoper" required><option value="">Kies…</option>${S.personen.filter(p=>p.functie==='verkoper').sort((a,b)=>a.volgorde-b.volgorde).map(p=>`<option value="${p.id}" data-ini="${esc(p.initialen||'')}">${esc(p.naam)}${p.initialen?' ('+esc(p.initialen)+')':''}</option>`).join('')}</select></label>
+  <div class="row"><label class="grow">Initialen klant<input name="kini" type="text" maxlength="3" required pattern="[A-Za-z]{1,3}" placeholder="bv. AE"></label><label class="grow">Initialen verkoper<input name="vini" type="text" maxlength="3" required pattern="[A-Za-z]{1,3}" placeholder="bv. NH"></label></div>
+  <p>Dossiernummer: <b id="nrvoorbeeld">${nrVoorbeeld('','')}</b> <span class="small muted">(volgnummer wordt toegekend bij aanmaken)</span></p><label>Omschrijving<input name="oms" type="text" placeholder="bv. 8 elementen"></label>
   <label>Btw-tarief<select name="btw"><option>6%</option><option>21%</option></select></label>
   <label>Aantal elementen<input name="el" type="number" min="0" value="1" required></label>
   <button class="btn primary">Dossier aanmaken</button><p class="small muted">De plaatsing wordt meteen aangemaakt, zonder datum. De duur komt uit je vuistregel: elementen × 0,27 dag, afgerond op een halve dag.</p></form></section>`}
@@ -190,6 +195,7 @@ function vDossier(){const d=dos(S.dossierId);if(!d)return'<p>Dossier niet gevond
     ${andere.length?`<div class="small muted">Andere dossiers van deze klant:</div>${andere.map(x=>`<button class="line" data-a="dossier" data-id="${x.id}"><span><b>${esc(x.nummer)}</b> · ${esc(x.omschrijving||'')}</span><span class="small muted">${esc(x.status||'')}</span></button>`).join('')}`:''}</section>
     <section class="card col"><h2>Dossier</h2><label class="between">Fase<select data-c="fase">${FASEN.map(f=>`<option ${f===d.fase?'selected':''}>${f}</option>`).join('')}</select></label>
     <label class="between">Status<select data-c="dstatus"><option value="">—</option>${st.map(s=>`<option ${s.naam===d.status?'selected':''}>${esc(s.naam)}</option>`).join('')}</select></label>
+    <label class="between">Verkoper<select data-c="verkoper"><option value="">—</option>${S.personen.filter(p=>p.functie==='verkoper'||p.id===d.verkoper_id).map(p=>`<option value="${p.id}" ${p.id===d.verkoper_id?'selected':''}>${esc(p.naam)}</option>`).join('')}</select></label>
     <label class="between">Btw-tarief<select data-c="btw"><option ${d.btw==='6%'?'selected':''}>6%</option><option ${d.btw==='21%'?'selected':''}>21%</option></select></label>
     ${[['Materiaal',d.materiaal],['Geschatte uren',d.geschatte_uren!=null?komma(d.geschatte_uren)+' u':null],['Opgemeten',d.opgemeten&&nl(d.opgemeten)],['Geplaatst',d.geplaatst&&nl(d.geplaatst)],['Opgeleverd',d.opgeleverd&&nl(d.opgeleverd)]].map(([l,v])=>`<div class="field"><span class="muted">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}</section>
     <section class="card col"><h2>Klantenmap</h2>${d.drive_map?`<a class="btn primary" href="${esc(d.drive_map)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Open klantenmap in Google Drive</a>`:'<p class="muted">Nog geen map gekoppeld.</p>'}
@@ -410,8 +416,10 @@ async function nieuweWp(soort){const d=dos(S.dossierId),oud=S.wpId;const [w]=awa
   const op=todosVan(oud).filter(t=>!t.klaar).map(t=>t.id);if(op.length){await db(sb.from('todos').update({werkpost_id:w.id}).in('id',op));S.todos.forEach(t=>{if(op.includes(t.id))t.werkpost_id=w.id})}
   S.wpId=w.id;toast(op.length?op.length+' open lijn(en) meegenomen':'Werkpost aangemaakt');render()}
 
-document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;const q=S.q.trim().toLowerCase();const h=q?S.dossiers.filter(d=>(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')).toLowerCase().includes(q)).slice(0,8):null;document.getElementById('hits').innerHTML=h?hitsHtml(h):''}});
+document.addEventListener('input',e=>{const fm=e.target.form;if(fm&&fm.dataset.f==='nieuw'){if(e.target.name==='naam'&&!fm.kini.dataset.zelf)fm.kini.value=klantIni(e.target.value);if(e.target.name==='kini')fm.kini.dataset.zelf=e.target.value?'1':'';if(e.target.name==='vini')fm.vini.dataset.zelf=e.target.value?'1':'';const el=document.getElementById('nrvoorbeeld');if(el)el.textContent=nrVoorbeeld(fm.kini.value,fm.vini.value)}
+if(e.target.id==='q'){S.q=e.target.value;const q=S.q.trim().toLowerCase();const h=q?S.dossiers.filter(d=>(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')).toLowerCase().includes(q)).slice(0,8):null;document.getElementById('hits').innerHTML=h?hitsHtml(h):''}});
 
+document.addEventListener('change',e=>{const fm=e.target.form;if(fm&&fm.dataset.f==='nieuw'&&e.target.name==='verkoper'){const o=e.target.selectedOptions[0];if(o&&!fm.vini.dataset.zelf)fm.vini.value=o.dataset.ini||'';const el=document.getElementById('nrvoorbeeld');if(el)el.textContent=nrVoorbeeld(fm.kini.value,fm.vini.value)}},true);
 document.addEventListener('change',async e=>{const c=e.target.dataset.c;if(!c)return;const t=e.target,id=t.dataset.id,v=t.value;try{
   if(c==='taak')await zet('taken',S.taken,id,{klaar:t.checked});
   else if(c==='todo')await zet('todos',S.todos,id,{klaar:t.checked});
@@ -423,6 +431,7 @@ document.addEventListener('change',async e=>{const c=e.target.dataset.c;if(!c)re
   else if(c==='move'){const o=S.orders.find(x=>x.id===id),oud=S.werkposten.find(x=>x.id===o.werkpost_id);const w={werkpost_id:v||null};if(oud)w.herkomst='Verschoven van '+oud.soort.toLowerCase();await zet('orders',S.orders,id,w);toast(v?'Order gekoppeld aan werkpost':'Order hangt nu alleen aan het dossier')}
   else if(c==='fase'){const eerste=S.statussen.filter(s=>s.fase===v).sort((a,b)=>a.volgorde-b.volgorde)[0];await zet('dossiers',S.dossiers,S.dossierId,{fase:v,status:eerste?eerste.naam:null})}
   else if(c==='dstatus')await zet('dossiers',S.dossiers,S.dossierId,{status:v||null});
+  else if(c==='verkoper')await zet('dossiers',S.dossiers,S.dossierId,{verkoper_id:v||null});
   else if(c==='lfase'){S.lFase=v;S.lStatus='';render()}
   else if(c==='lsort'){S.lSort=v;render()}
   else if(c==='lzoek'){S.lZoek=v;render()}
@@ -469,8 +478,11 @@ document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)re
     const kr=await db(sb.from('klanten').update(kw).eq('id',k.id).select());if(!kr.length){toast('Niet bewaard: alleen een admin of beheerder mag klantgegevens aanpassen',true);return}
     Object.assign(k,kr[0]);await zet('dossiers',S.dossiers,d.id,{werfadres:n(v.werfadres),gemeente:n(v.gemeente)});S.klantEdit=false;toast('Klantgegevens bewaard');render()}
   if(f==='drive'){const u=(v.url||'').trim();if(u&&!/^https:\/\/drive\.google\.com\//.test(u)){toast('Plak een link die begint met https://drive.google.com/',true);return}await zet('dossiers',S.dossiers,S.dossierId,{drive_map:u||null});toast(u?'Klantenmap gekoppeld':'Link verwijderd')}
-  if(f==='nieuw'){const el=Number(v.el),duur=Math.max(.5,Math.round(el*.27*2)/2);const[k]=await db(sb.from('klanten').insert({naam:v.naam.trim(),gsm:v.gsm,telefoon:v.telefoon,email:v.email,facturatieadres:v.fact||v.werf}).select());
-    const[d]=await db(sb.from('dossiers').insert({klant_id:k.id,nummer:v.nummer.trim(),omschrijving:v.oms,werfadres:v.werf,gemeente:v.gemeente,btw:v.btw}).select());
+  if(f==='nieuw'){const el=Number(v.el),duur=Math.max(.5,Math.round(el*.27*2)/2);const kini=v.kini.trim().toUpperCase(),vini=v.vini.trim().toUpperCase();
+    const nr=await db(sb.rpc('nieuw_dossiernummer',{p_klant:kini,p_verkoper:vini}));
+    const vk=S.personen.find(p=>p.id===v.verkoper);if(vk&&!vk.initialen){try{await zet('personen',S.personen,vk.id,{initialen:vini})}catch(e){}}
+    const[k]=await db(sb.from('klanten').insert({naam:v.naam.trim(),initialen:kini,gsm:v.gsm,telefoon:v.telefoon,email:v.email,facturatieadres:v.fact||v.werf}).select());
+    const[d]=await db(sb.from('dossiers').insert({klant_id:k.id,nummer:nr,verkoper_id:v.verkoper||null,omschrijving:v.oms,werfadres:v.werf,gemeente:v.gemeente,btw:v.btw}).select());toast('Dossier '+nr+' aangemaakt');
     const[w]=await db(sb.from('werkposten').insert({dossier_id:d.id,soort:'Plaatsing',man:2,duur}).select());S.klanten.push(k);S.dossiers.push(d);S.werkposten.push(w);open(d.id,'klant')}
 }catch(err){console.error(err)}});
 
