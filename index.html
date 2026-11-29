@@ -461,7 +461,7 @@ document.addEventListener('change',async e=>{const c=e.target.dataset.c;if(!c)re
 
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)return;e.preventDefault();const v=Object.fromEntries(new FormData(e.target));try{
   if(f==='login'){S.authFout='';const r=S.authMode==='in'?await sb.auth.signInWithPassword({email:v.email,password:v.pw}):await sb.auth.signUp({email:v.email,password:v.pw});
-    if(r.error){S.authFout=S.authMode==='in'?'Aanmelden lukt niet. Controleer je e-mail en wachtwoord.':r.error.message;render();return}
+    if(r.error){S.authFout=S.authMode==='in'?'Aanmelden lukt niet. Controleer je e-mail en wachtwoord.':(/database error|niet_uitgenodigd/i.test(r.error.message)?'Dit e-mailadres is niet uitgenodigd. Vraag een uitnodiging aan de beheerder.':r.error.message);render();return}
     if(S.authMode==='nieuw'&&!r.data.session){const l=await sb.auth.signInWithPassword({email:v.email,password:v.pw});if(l.error){S.authFout='Account gemaakt, maar aanmelden lukt nog niet: '+l.error.message;S.authMode='in';render();return}}
     return}
   if(f==='taak'){const[r]=await db(sb.from('taken').insert({tekst:v.tekst.trim()}).select());S.taken.push(r);render()}
