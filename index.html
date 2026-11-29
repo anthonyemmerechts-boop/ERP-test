@@ -73,7 +73,7 @@ const SOORT_TICKET=['DNV','Afwerking','Klacht','Vraag'];
 const tkKlas={DNV:'s-Dnv',Afwerking:'s-Afwerking',Klacht:'s-Klacht',Vraag:'s-Vraag'};
 
 const S={user:null,profiel:null,view:'home',tab:'klant',dossierId:null,wpId:null,orderId:null,orderBack:'orders',ficheId:null,q:'',plan:false,crew:true,wkSel:null,week:maandag(new Date()),all:false,authMode:'in',tkFilter:'',tkAf:false,
-  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{}};
+  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{},oEdit:{}};
 
 /* Hulpjes */
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -188,10 +188,23 @@ function vDossier(){const d=dos(S.dossierId);if(!d)return'<p>Dossier niet gevond
   return `<div class="between"><div><span class="small muted">Dossier ${esc(d.nummer)}${d.omschrijving?' · '+esc(d.omschrijving):''} · ${esc(d.fase)}${d.status?' · '+esc(d.status):''}</span><h1>${esc(k.naam)}</h1></div><div class="row">${d.drive_map?`<a class="btn" href="${esc(d.drive_map)}" target="_blank" rel="noopener" style="text-decoration:none">Klantenmap</a>`:''}<button class="btn" data-a="go" data-v="home">Terug naar dashboard</button></div></div>
   <div class="tabs">${tabs.map(([t,l])=>`<button class="tab ${S.tab===t?'on':''}" data-a="tab" data-t="${t}">${l}</button>`).join('')}</div>${body}`}
 
+function orderEdit(o){const d=dos(o.dossier_id)||{};const gated=!o.ticket_id&&o.status==='Te bestellen'&&!d.opmeting_af;const[c,kl]=controle(o);
+  const dt=(k,l)=>`<label class="row">${l}<input type="date" data-c="o_datum" data-k="${k}" data-id="${o.id}" value="${o[k]||''}"></label>`;
+  const nb=(k,l)=>`<label class="row">${l}<input type="number" step="0.01" data-c="o_bedrag" data-k="${k}" data-id="${o.id}" value="${o[k]??''}" style="width:110px"></label>`;
+  return `<div class="ticket" style="background:#F6F7F5"><div class="row"><label class="row grow">Wat<input class="grow" type="text" data-c="o_tekst" data-k="naam" data-id="${o.id}" value="${esc(o.naam)}"></label>
+    <label class="row">Leverancier<select data-c="o_lev" data-id="${o.id}">${levOpties(o.leverancier_id)}</select></label>
+    <label class="row">Soort<select data-c="o_kies" data-k="soort" data-id="${o.id}">${SOORT_ORDER.map(x=>`<option ${x===o.soort?'selected':''}>${x}</option>`).join('')}</select></label></div>
+  <div class="row"><label class="row">Status<select data-c="o_status" data-id="${o.id}" ${gated?'disabled':''}>${STATUS.map(x=>`<option ${x===o.status?'selected':''}>${x}</option>`).join('')}</select></label>${dt('besteld','Besteld')}${dt('verwacht','Verwacht')}${dt('geleverd','Geleverd')}
+    <label class="row">Bestelref.<input type="text" data-c="o_tekst" data-k="bestelref" data-id="${o.id}" value="${esc(o.bestelref||'')}" style="width:120px"></label></div>
+  ${gated?'<p class="small" style="color:#7F1712">Eerst de opmeting afronden, daarna kan dit order vertrekken.</p>':''}
+  <div class="row">${nb('bedrag_calculatie','Calculatie')}${nb('bedrag_orderbevestiging','Orderbev.')}${nb('bedrag_factuur','Factuur')}<b style="color:${kl}">${c}</b></div>
+  <div class="row"><label class="row">Kost voor<select data-c="o_kies" data-k="kost" data-id="${o.id}">${KOST.map(x=>`<option ${x===o.kost?'selected':''}>${x}</option>`).join('')}</select></label>
+    ${o.kost==='Leverancier'&&o.soort!=='Gewoon'?`<label class="row">Opvolging klacht<select data-c="o_kies" data-k="claim" data-id="${o.id}">${CLAIM.map(x=>`<option ${x===o.claim?'selected':''}>${x}</option>`).join('')}</select></label>`:''}
+    <button class="btn" data-a="oedit" data-id="${o.id}">Klaar</button></div></div>`}
 const staatBij=o=>{const w=S.werkposten.find(x=>x.id===o.werkpost_id);if(w)return w.soort;if(o.ticket_id)return'Ticket';return'Dossier'};
 function orderRij(o,metKlant,wps){const[c,kl]=controle(o);const d=dos(o.dossier_id)||{};const lev=o.leverancier||levNaam(o.leverancier_id);
   return `<tr>${metKlant?`<td><b>${esc(klant(d).naam)}</b><div class="small muted">${esc(d.nummer)}</div></td>`:''}<td><b>${esc(o.naam)}</b><div class="small muted">${esc(lev||'Leverancier ?')} · ${esc(o.soort)}${metKlant?'':' · Kost: '+esc(o.kost)}</div></td><td>${nl(o.besteld)}</td><td>${nl(o.verwacht)}</td><td>${nl(o.geleverd)}</td><td class="nw">${euro(o.bedrag_calculatie)}</td><td class="nw">${euro(o.bedrag_orderbevestiging)}</td><td class="nw">${euro(o.bedrag_factuur)}</td><td class="nw" style="color:${kl};font-weight:600">${c}</td><td class="nw" style="color:${sKleur[o.status]};font-weight:600">${esc(o.status)}</td>
-  ${wps?`<td><select aria-label="Koppel order aan werkpost" data-c="move" data-id="${o.id}"><option value="">${o.ticket_id?'Ticket':'Dossier'}</option>${wps.map((x,i)=>`<option value="${x.id}" ${x.id===o.werkpost_id?'selected':''}>${i+1}. ${x.soort}</option>`).join('')}</select></td>`:`<td>${esc(staatBij(o))}</td>`}<td><button class="btn" data-a="order" data-id="${o.id}">Open</button></td></tr>`}
+  ${wps?`<td><select aria-label="Koppel order aan werkpost" data-c="move" data-id="${o.id}"><option value="">${o.ticket_id?'Ticket':'Dossier'}</option>${wps.map((x,i)=>`<option value="${x.id}" ${x.id===o.werkpost_id?'selected':''}>${i+1}. ${x.soort}</option>`).join('')}</select></td>`:`<td>${esc(staatBij(o))}</td>`}<td>${metKlant?`<button class="btn" data-a="naarorder" data-id="${o.id}">Naar dossier</button>`:`<button class="btn" data-a="oedit" data-id="${o.id}">${S.oEdit[o.id]?'Sluiten':'Bewerken'}</button>`}</td></tr>${!metKlant&&S.oEdit[o.id]?`<tr><td colspan="11">${orderEdit(o)}</td></tr>`:''}`}
 const orderKop=m=>`<tr>${m?'<th>Klant</th>':''}<th>Wat</th><th>Besteld</th><th>Verwacht</th><th>Geleverd</th><th>Calculatie</th><th>Orderbev.</th><th>Factuur</th><th>Controle</th><th>Status</th><th>Staat bij</th><th>Order</th></tr>`;
 
 const posVan=id=>S.posities.filter(p=>p.dossier_id===id).sort((a,b)=>(a.volgorde??999)-(b.volgorde??999)||(a.pos_nummer<b.pos_nummer?-1:1));
@@ -238,7 +251,7 @@ function ticketKaart(t){const[s,kl]=ticketSignaal(t);const or=ordersTicket(t.id)
   <label class="row"><input type="checkbox" data-c="tk_bet" data-id="${t.id}" ${t.betalend?'checked':''}> Betalend</label>
   <label class="row">Kost voor <select data-c="tk_kost" data-id="${t.id}">${KOST.map(k=>`<option ${k===t.kost?'selected':''}>${k}</option>`).join('')}</select></label>
   <button class="btn ${t.opgelost_op?'':'primary'}" data-a="tkopgelost" data-id="${t.id}">${t.opgelost_op?'Heropenen':'Opgelost'}</button></div>
-  <div class="sub"><span class="small muted">Nabestellingen</span>${or.map(o=>`<div class="between"><span>${esc(o.naam)} · ${esc(o.leverancier||levNaam(o.leverancier_id)||'leverancier ?')}</span><span class="row"><span style="color:${sKleur[o.status]};font-weight:600">${esc(o.status)}</span>${o.verwacht?`<span class="small muted">verwacht ${nl(o.verwacht)}</span>`:''}<button class="btn" data-a="order" data-id="${o.id}">Open</button></span></div>`).join('')||'<span class="small muted">Geen materiaal nodig.</span>'}
+  <div class="sub"><span class="small muted">Nabestellingen</span>${or.map(o=>`<div class="between"><span>${esc(o.naam)} · ${esc(o.leverancier||levNaam(o.leverancier_id)||'leverancier ?')}</span><span class="row"><span style="color:${sKleur[o.status]};font-weight:600">${esc(o.status)}</span>${o.verwacht?`<span class="small muted">verwacht ${nl(o.verwacht)}</span>`:''}<button class="btn" data-a="oedit" data-id="${o.id}">${S.oEdit[o.id]?'Sluiten':'Bewerken'}</button></span></div>${S.oEdit[o.id]?orderEdit(o):''}`).join('')||'<span class="small muted">Geen materiaal nodig.</span>'}
   ${t.opgelost_op?'':`<form class="row" data-f="nabest"><input type="hidden" name="tid" value="${t.id}"><input class="grow" name="naam" type="text" aria-label="Nabestelling" placeholder="Materiaal, bv. tochtborstel" required><select name="lev" aria-label="Leverancier">${levOpties()}</select><button class="btn">Nabestelling</button></form>`}</div></section>`}
 
 function vTickets(){const f=S.tkFilter;const lijst=S.tickets.filter(t=>dos(t.dossier_id)&&(S.tkAf||!t.opgelost_op)&&(!f||t.soort===f)).sort((a,b)=>(a.gemeld_op||'9')<(b.gemeld_op||'9')?-1:1);
@@ -341,6 +354,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='opmeting'){const d=dos(S.dossierId);await zet('dossiers',S.dossiers,d.id,{opmeting_af:!d.opmeting_af})}
   else if(a==='wpklaar'){const w=S.werkposten.find(x=>x.id===S.wpId);await zet('werkposten',S.werkposten,w.id,{klaar:!w.klaar})}
   else if(a==='nieuwewp')await nieuweWp(b.dataset.s);
+  else if(a==='oedit'){S.oEdit[id]=!S.oEdit[id];render()}
+  else if(a==='naarorder'){const o=S.orders.find(x=>x.id===id);S.oEdit[id]=true;open(o.dossier_id,o.ticket_id?'tickets':'orders')}
   else if(a==='posopen'){S.open[id]=!S.open[id];render()}
   else if(a==='celsluit'){S.cel=null;render()}
   else if(a==='agweg'){await db(sb.from('agenda_items').delete().eq('id',id));S.agenda=S.agenda.filter(x=>x.id!==id);toast('Afspraak verwijderd');render()}
@@ -375,6 +390,12 @@ document.addEventListener('change',async e=>{const c=e.target.dataset.c;if(!c)re
   else if(c==='move'){const o=S.orders.find(x=>x.id===id),oud=S.werkposten.find(x=>x.id===o.werkpost_id);const w={werkpost_id:v||null};if(oud)w.herkomst='Verschoven van '+oud.soort.toLowerCase();await zet('orders',S.orders,id,w);toast(v?'Order gekoppeld aan werkpost':'Order hangt nu alleen aan het dossier')}
   else if(c==='fase'){const eerste=S.statussen.filter(s=>s.fase===v).sort((a,b)=>a.volgorde-b.volgorde)[0];await zet('dossiers',S.dossiers,S.dossierId,{fase:v,status:eerste?eerste.naam:null})}
   else if(c==='dstatus')await zet('dossiers',S.dossiers,S.dossierId,{status:v||null});
+  else if(c==='o_tekst'){const k=t.dataset.k,x=v.trim();if(k==='naam'&&!x){toast('Omschrijving mag niet leeg zijn',true);render();return}await zet('orders',S.orders,id,{[k]:x||null})}
+  else if(c==='o_kies')await zet('orders',S.orders,id,{[t.dataset.k]:v});
+  else if(c==='o_lev')await zet('orders',S.orders,id,{leverancier_id:v||null,leverancier:v?levNaam(v):null});
+  else if(c==='o_datum')await zet('orders',S.orders,id,{[t.dataset.k]:v||null});
+  else if(c==='o_bedrag')await zet('orders',S.orders,id,{[t.dataset.k]:v===''?null:Number(v)});
+  else if(c==='o_status'){const o=S.orders.find(x=>x.id===id),w={status:v};if(v==='Te bestellen'){w.besteld=null;w.geleverd=null}else{if(!o.besteld)w.besteld=vandaag();if(v==='Geleverd'&&!o.geleverd)w.geleverd=vandaag();if(v!=='Geleverd')w.geleverd=null}await zet('orders',S.orders,id,w)}
   else if(c==='defb'||c==='defh'){const n=v===''?null:Math.round(Number(v));if(n!==null&&(isNaN(n)||n<100||n>9000)){toast('Maat in mm, tussen 100 en 9000',true);render();return}await zet('posities',S.posities,id,{[c==='defb'?'definitieve_breedte':'definitieve_hoogte']:n})}
   else if(c==='posok')await zet('posities',S.posities,id,{gecontroleerd:t.checked});
   else if(c==='tk_ing')await zet('tickets',S.tickets,id,{ingepland_op:v||null});
