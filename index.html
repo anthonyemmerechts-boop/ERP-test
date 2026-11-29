@@ -47,6 +47,7 @@ select,input[type=text],input[type=email],input[type=password],input[type=number
 .grp{background:#E3E7E3;border-top:1px solid var(--line);padding:5px 12px;font-size:12px;font-weight:600}.who{padding:8px 12px;font-weight:600;display:flex;align-items:center}
 .cell{min-height:56px;min-width:0;margin:0;padding:4px;text-align:left;font-size:12px;line-height:1.2;font-weight:600;cursor:pointer;background:#fff;color:var(--blue);border:0;border-left:1px solid var(--soft);overflow:hidden}
 .cell.s-Plaatsing{background:#1F4E79;color:#fff}.cell.s-Afwerking{background:#F6D9BD;color:#5C2C05}.cell.s-Dnv{background:#CDE5DF;color:#0F4A3E}
+.cell.ag{background:#FFF4CC;color:#5C4A05}.cell.csel{box-shadow:inset 0 0 0 3px var(--ink)}
 .cell.vm{border-left-color:#AEB5B0}.cell.off{background:#E3E7E3;color:var(--muted);cursor:default}.cell.plan{background:#F3F7FB}.cell.dub{background:#FBEBE9;color:#7F1712;box-shadow:inset 0 0 0 3px var(--red)}.cell.sel{box-shadow:inset 0 0 0 3px var(--ink)}
 .login{max-width:380px;margin:10vh auto;padding:0 16px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;background:var(--ink);color:#fff;padding:10px 14px;border-radius:6px;max-width:90vw}.toast.err{background:var(--red)}
@@ -71,7 +72,7 @@ const SOORT_TICKET=['DNV','Afwerking','Klacht','Vraag'];
 const tkKlas={DNV:'s-Dnv',Afwerking:'s-Afwerking',Klacht:'s-Klacht',Vraag:'s-Vraag'};
 
 const S={user:null,profiel:null,view:'home',tab:'klant',dossierId:null,wpId:null,orderId:null,orderBack:'orders',ficheId:null,q:'',plan:false,crew:true,wkSel:null,week:maandag(new Date()),all:false,authMode:'in',tkFilter:'',tkAf:false,
-  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[]};
+  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null};
 
 /* Hulpjes */
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,10 +108,10 @@ function ticketSignaal(t){if(t.opgelost_op)return['Opgelost '+nl(t.opgelost_op),
 /* Gegevens laden */
 async function laad(){
   const t=n=>sb.from(n).select('*');
-  const [pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st]=await Promise.all([sb.from('profielen').select('*').eq('id',S.user.id),t('klanten'),t('dossiers'),t('werkposten'),t('todos'),t('orders'),t('planning'),t('personen'),t('ploegen'),t('afwezigheden'),t('taken'),t('afspraken'),t('tickets'),t('leveranciers'),t('dossierstatussen')]);
-  const fout=[pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st].find(r=>r.error);if(fout)throw fout.error;
+  const [pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag]=await Promise.all([sb.from('profielen').select('*').eq('id',S.user.id),t('klanten'),t('dossiers'),t('werkposten'),t('todos'),t('orders'),t('planning'),t('personen'),t('ploegen'),t('afwezigheden'),t('taken'),t('afspraken'),t('tickets'),t('leveranciers'),t('dossierstatussen'),t('agenda_items')]);
+  const fout=[pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag].find(r=>r.error);if(fout)throw fout.error;
   S.profiel=pr.data[0]||null;S.klanten=kl.data;S.dossiers=ds.data.filter(d=>!d.gearchiveerd);S.werkposten=wp.data;S.todos=td.data;S.orders=or.data;S.planning=pl.data;S.personen=pe.data.filter(p=>p.actief);S.ploegen=pg.data;S.afwezig=af.data;S.taken=ta.data;S.afspraken=as.data;
-  S.tickets=tk.data.filter(x=>!x.gearchiveerd);S.leveranciers=lv.data;S.statussen=st.data;
+  S.tickets=tk.data.filter(x=>!x.gearchiveerd);S.leveranciers=lv.data;S.statussen=st.data;S.agenda=ag.data;
 }
 
 /* Afgeleide acties: berekend uit wat er gebeurd is */
@@ -131,7 +132,7 @@ const sKleur={'Te bestellen':'var(--red)','Probleem':'var(--red)','Geleverd':'va
 const gepland=w=>{const p=planVan(w.id);if(w.klaar)return'Afgerond';if(!p.length)return'Nog niet ingepland';const n=[...new Set(p.map(x=>S.personen.find(q=>q.id===x.persoon_id)?.naam))].join(', ');const u=[...new Set(p.map(x=>x.dag+x.dagdeel))].sort(volgorde);return n+' · '+(u.length>4?nl(u[0])+' tot '+nl(u[u.length-1]):u.map(x=>nl(x.slice(0,10))+' '+x.slice(10)).join(', '))};
 
 /* Schermen */
-function kop(){const nav=[['home','Dashboard'],['week','Weekplanning'],['orders','Orders'],['tickets','Tickets'],['nieuw','Nieuw dossier']];
+function kop(){const nav=[['home','Dashboard'],['week','Agenda'],['orders','Orders'],['tickets','Tickets'],['nieuw','Nieuw dossier']];
   const q=S.q.trim().toLowerCase();const hits=q?S.dossiers.filter(d=>(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')).toLowerCase().includes(q)).slice(0,8):[];
   return `<header><button class="brand" data-a="go" data-v="home">ERP schrijnwerk<small>Testversie met verzonnen data</small></button>
   <div class="search"><input id="q" type="text" aria-label="Zoek een dossier" placeholder="Zoek op klant, dossiernummer of gemeente" value="${esc(S.q)}" autocomplete="off">
@@ -229,7 +230,7 @@ function vPlanTab(d,wps){const w=wps.find(x=>x.id===S.wpId);if(!w)return `<secti
   <label class="between">Aantal man<select data-c="man">${[1,2,3,4].map(n=>`<option value="${n}" ${n===w.man?'selected':''}>${n} man</option>`).join('')}</select></label>
   <label class="between">Duur<select data-c="duur">${[.5,1,1.5,2,2.5,3,3.5,4,5].map(n=>`<option value="${n}" ${n===Number(w.duur)?'selected':''}>${komma(n)} d</option>`).join('')}</select></label>
   <div class="field"><span class="muted">Manuren</span><b>${komma(w.man*w.duur*8)} u</b></div><div class="field"><span class="muted">Gepland</span><b>${esc(gepland(w))}</b></div><div class="field"><span class="muted">Vroegst mogelijk</span><b>${esc(vroegst(w))}</b></div>
-  <button class="btn" data-a="naarweek">Open in weekplanning</button><button class="btn" data-a="fiche" data-id="${w.id}">Werkpostfiche</button><button class="btn" data-a="wpklaar">${w.klaar?'Werkpost heropenen':'Werkpost afronden'}</button></section></div>`}
+  <button class="btn" data-a="naarweek">Open in agenda</button><button class="btn" data-a="fiche" data-id="${w.id}">Werkpostfiche</button><button class="btn" data-a="wpklaar">${w.klaar?'Werkpost heropenen':'Werkpost afronden'}</button></section></div>`}
 
 function vOrders(){const r=S.orders.filter(o=>{const d=dos(o.dossier_id);if(!d||d.fase==='Afgesloten'||d.fase==='Verloren')return false;const w=S.werkposten.find(x=>x.id===o.werkpost_id);return !(w&&w.klaar)});
   const f=S.ordFilter??'open';const lijst=r.filter(o=>f==='open'?(o.status!=='Geleverd'&&o.status!=='Annulatie'):(!f||o.status===f)).sort((a,b)=>(a.verwacht||'9')<(b.verwacht||'9')?-1:1);
@@ -257,22 +258,32 @@ function vWeek(){const dagen=[0,1,2,3,4].map(i=>plus(S.week,i));const halfs=[];d
   const open=S.werkposten.filter(w=>!w.klaar&&dos(w.dossier_id));const hier=(p,dg,dd)=>S.planning.filter(x=>x.persoon_id===p&&x.dag===dg&&x.dagdeel===dd).map(x=>S.werkposten.find(w=>w.id===x.werkpost_id)).filter(Boolean);
   const afw=(p,dg,dd)=>S.afwezig.some(a=>a.persoon_id===p&&a.dag===dg&&a.dagdeel===dd);
   if(!open.find(w=>w.id===S.wkSel))S.wkSel=null;const sel=open.find(w=>w.id===S.wkSel);const wl={};const lb=(dg,dd)=>KORT[dagen.indexOf(dg)]+' '+dd;
-  const groepen=[...S.ploegen].sort((a,b)=>a.volgorde-b.volgorde).map(g=>({g,ls:S.personen.filter(p=>p.ploeg_id===g.id).sort((a,b)=>a.volgorde-b.volgorde)}));
-  const rijen=groepen.map(({g,ls})=>`<div class="grp">${esc(g.naam)}${ls.length>1?' (standaard '+ls.map(p=>esc(p.naam)).join(' + ')+')':''}</div>`+ls.map(p=>`<div class="gr"><div class="who">${esc(p.naam)}</div>${halfs.map(([dg,dd],i)=>{const w=hier(p.id,dg,dd),off=afw(p.id,dg,dd),eerste=w[0],dub=w.length>1,prev=i>0?hier(p.id,halfs[i-1][0],halfs[i-1][1])[0]:null,cont=eerste&&prev&&prev.id===eerste.id,isSel=sel&&w.some(x=>x.id===sel.id);
-    const txt=off?(dd==='vm'?'Verlof':''):eerste?(dub?'Dubbel':cont?'':eerste.soort[0]+' '+wpNaam(eerste).replace('Klant ','')):(S.plan?'+':'');
-    return `<button class="cell ${dd} ${off?'off':''} ${dub?'dub':''} ${!dub&&eerste?'s-'+eerste.soort:''} ${isSel&&!dub?'sel':''} ${S.plan&&!eerste&&!off?'plan':''}" ${off?'disabled':''} aria-label="${esc(p.naam)}, ${lb(dg,dd)}: ${off?'verlof':w.length?w.map(x=>esc(wpNaam(x))).join(' en '):'vrij'}" data-a="cel" data-p="${p.id}" data-d="${dg}" data-dd="${dd}">${esc(txt)}</button>`}).join('')}</div>`).join('')).join('');
+  const agVan=(p,dg,dd)=>S.agenda.filter(x=>x.persoon_id===p&&x.dag===dg&&x.dagdeel===dd).sort((a,b)=>(a.uur||'')<(b.uur||'')?-1:1);
+  const vg=(a,b)=>a.volgorde-b.volgorde;const FG=[['verkoper','Verkoop'],['opmeter','Opmeting en werfleiding'],['kantoor','Kantoor'],['plaatser','Plaatsers zonder ploeg']];
+  const groepen=[...FG.map(([f,n])=>({g:{naam:n},ls:S.personen.filter(p=>!p.ploeg_id&&(p.functie||'plaatser')===f).sort(vg)})),...[...S.ploegen].sort(vg).map(g=>({g,ls:S.personen.filter(p=>p.ploeg_id===g.id).sort(vg)}))].filter(x=>x.ls.length);
+  const rijen=groepen.map(({g,ls})=>`<div class="grp">${esc(g.naam)}${g.id&&ls.length>1?' (standaard '+ls.map(p=>esc(p.naam)).join(' + ')+')':''}</div>`+ls.map(p=>`<div class="gr"><div class="who">${esc(p.naam)}</div>${halfs.map(([dg,dd],i)=>{const w=hier(p.id,dg,dd),off=afw(p.id,dg,dd),eerste=w[0],dub=w.length>1,prev=i>0?hier(p.id,halfs[i-1][0],halfs[i-1][1])[0]:null,cont=eerste&&prev&&prev.id===eerste.id,isSel=sel&&w.some(x=>x.id===sel.id);
+    const ag=agVan(p.id,dg,dd),agT=ag.length?(ag[0].uur?ag[0].uur+' ':'')+ag[0].titel+(ag.length>1?' +'+(ag.length-1):''):'',csel=S.cel&&S.cel.p===p.id&&S.cel.d===dg&&S.cel.dd===dd;
+    const txt=off?(dd==='vm'?'Verlof':''):eerste?(dub?'Dubbel':cont?'':eerste.soort[0]+' '+wpNaam(eerste).replace('Klant ','')):ag.length?agT:(S.plan?'+':'');
+    return `<button class="cell ${dd} ${off?'off':''} ${dub?'dub':''} ${!dub&&eerste?'s-'+eerste.soort:''} ${isSel&&!dub?'sel':''} ${S.plan&&!eerste&&!off&&!ag.length?'plan':''} ${!eerste&&!off&&ag.length?'ag':''} ${csel?'csel':''}" ${off?'disabled':''} aria-label="${esc(p.naam)}, ${lb(dg,dd)}: ${off?'verlof':w.length?w.map(x=>esc(wpNaam(x))).join(' en '):ag.length?ag.map(x=>esc(x.titel)).join(' en '):'vrij'}" data-a="cel" data-p="${p.id}" data-d="${dg}" data-dd="${dd}">${esc(txt)}</button>`}).join('')}</div>`).join('')).join('');
   const waar=[];open.forEach(w=>{const pl=planVan(w.id).filter(x=>x.dag>=dagen[0]&&x.dag<=dagen[4]);if(!pl.length)return;const n=wpNaam(w);const st={};pl.forEach(x=>{st[x.dag+x.dagdeel]=(st[x.dag+x.dagdeel]||0)+1});
     Object.keys(st).sort(volgorde).forEach(k=>{if(st[k]<w.man)waar.push([n,lb(k.slice(0,10),k.slice(10))+' staat '+st[k]+' van '+w.man+' man',w.id])});
     const start=planVan(w.id).map(x=>x.dag).sort()[0];ordersVan(w.id).forEach(o=>{if(o.status==='Te bestellen')waar.push([n,o.naam.toLowerCase()+' nog niet besteld',w.id]);if(o.status==='Probleem')waar.push([n,'probleem met '+o.naam.toLowerCase(),w.id])});
     const le=ordersVan(w.id).filter(o=>(o.status==='Besteld'||o.status==='Levering')&&o.verwacht).map(o=>o.verwacht).sort().pop();if(le&&le>start)waar.push([n,'laatste levering '+nl(le)+', maar start '+nl(start),w.id])});
-  const vrij=[];S.personen.forEach(p=>{const e=[];halfs.forEach(([dg,dd])=>{if(afw(p.id,dg,dd))return;const w=hier(p.id,dg,dd);if(w.length>1)waar.push([p.naam,lb(dg,dd)+' staat dubbel gepland',w[0].id]);if(!w.length)e.push(lb(dg,dd))});if(e.length)vrij.push([p.naam,e.join(', ')])});
+  const vrij=[];S.personen.filter(p=>p.ploeg_id).forEach(p=>{const e=[];halfs.forEach(([dg,dd])=>{if(afw(p.id,dg,dd))return;const w=hier(p.id,dg,dd);if(w.length>1)waar.push([p.naam,lb(dg,dd)+' staat dubbel gepland',w[0].id]);if(!w.length)e.push(lb(dg,dd))});if(e.length)vrij.push([p.naam,e.join(', ')])});
   const nogin=open.filter(w=>!planVan(w.id).length);
-  return `<div class="between"><div><h1>Weekplanning week ${weeknr(S.week)}</h1><span class="muted">${nl(dagen[0])} tot ${nl(dagen[4])}</span></div><div class="row"><button class="btn" data-a="wk" data-n="-7">Vorige</button><button class="btn" data-a="wk" data-n="0">Deze week</button><button class="btn" data-a="wk" data-n="7">Volgende</button></div></div>
+  return `<div class="between"><div><h1>Agenda week ${weeknr(S.week)}</h1><span class="muted">${nl(dagen[0])} tot ${nl(dagen[4])}</span></div><div class="row"><button class="btn" data-a="wk" data-n="-7">Vorige</button><button class="btn" data-a="wk" data-n="0">Deze week</button><button class="btn" data-a="wk" data-n="7">Volgende</button></div></div>
   <div class="columns"><div class="wide"><section class="card scroll" style="padding:0;display:block"><div class="grid"><div class="gr gh"><div>Persoon</div>${dagen.map((d,i)=>`<div class="day">${DAGEN[i]} ${nl(d)}</div>`).join('')}</div>${rijen}</div></section>
   <div class="columns"><section class="card col"><h2>Aandacht nodig</h2>${waar.map(([a,t,id])=>`<button class="warn" data-a="wksel" data-id="${id}"><b>${esc(a)}:</b> ${esc(t)}</button>`).join('')||'<p class="muted">Alles in orde deze week.</p>'}${vrij.map(([a,t])=>`<div class="small"><b>${esc(a)} vrij:</b> ${esc(t)}</div>`).join('')}</section>
   <section class="card col"><h2>Nog in te plannen</h2>${nogin.map(w=>`<button class="line s-${w.soort}" style="border:0;${w.id===S.wkSel?'box-shadow:inset 0 0 0 3px var(--ink)':''}" data-a="wksel" data-id="${w.id}"><span><b>${esc(wpNaam(w))}</b> · ${w.soort} · ${w.man} man · ${komma(w.duur)} d</span></button>`).join('')||'<p class="muted">Alles staat ingepland.</p>'}</section></div></div>
-  <section class="card col">${sel?`<span class="chip s-${sel.soort}" style="align-self:flex-start">${sel.soort}</span><h2>${esc(wpNaam(sel))}</h2><div class="field"><span class="muted">Bezetting</span><b>${sel.man} man · ${komma(sel.duur)} d</b></div><div class="field"><span class="muted">Gepland</span><b>${esc(gepland(sel))}</b></div><div class="field"><span class="muted">Vroegst mogelijk</span><b>${esc(vroegst(sel))}</b></div>${todosVan(sel.id).map(t=>`<div>${esc(t.tekst)}</div>`).join('')}
-  <button class="btn ${S.plan?'primary':''}" data-a="plan">${S.plan?'Klaar met plannen':'Inplannen of verplaatsen'}</button>${S.plan?`<label class="check"><input type="checkbox" data-c="crew" ${S.crew?'checked':''}>Hele ploeg tegelijk</label><p class="small muted">Klik op een halve dag om deze werkpost toe te voegen of te verwijderen.</p>`:''}<button class="btn" data-a="fiche" data-id="${sel.id}">Werkpostfiche</button><button class="btn" data-a="dossier" data-id="${sel.dossier_id}" data-tab="plan" data-wp="${sel.id}">Open dossier</button>`:'<p class="muted">Klik op een blok of een werkpost om die te openen.</p>'}</section></div>`}
+  <section class="card col">${!sel&&S.cel?agPaneel(agVan):sel?`<span class="chip s-${sel.soort}" style="align-self:flex-start">${sel.soort}</span><h2>${esc(wpNaam(sel))}</h2><div class="field"><span class="muted">Bezetting</span><b>${sel.man} man · ${komma(sel.duur)} d</b></div><div class="field"><span class="muted">Gepland</span><b>${esc(gepland(sel))}</b></div><div class="field"><span class="muted">Vroegst mogelijk</span><b>${esc(vroegst(sel))}</b></div>${todosVan(sel.id).map(t=>`<div>${esc(t.tekst)}</div>`).join('')}
+  <button class="btn ${S.plan?'primary':''}" data-a="plan">${S.plan?'Klaar met plannen':'Inplannen of verplaatsen'}</button>${S.plan?`<label class="check"><input type="checkbox" data-c="crew" ${S.crew?'checked':''}>Hele ploeg tegelijk</label><p class="small muted">Klik op een halve dag om deze werkpost toe te voegen of te verwijderen.</p>`:''}<button class="btn" data-a="fiche" data-id="${sel.id}">Werkpostfiche</button><button class="btn" data-a="dossier" data-id="${sel.dossier_id}" data-tab="plan" data-wp="${sel.id}">Open dossier</button>`:'<p class="muted">Klik op een werkpost om die te openen, of op een halve dag om een afspraak te maken of te bekijken.</p>'}</section></div>`}
+
+function agPaneel(agVan){const c=S.cel,p=S.personen.find(x=>x.id===c.p);if(!p)return'';const items=agVan(c.p,c.d,c.dd);const dg=DAGEN[Math.round((new Date(c.d+'T12:00:00')-new Date(S.week+'T12:00:00'))/864e5)]||'';
+  return `<div class="between"><h2>${esc(p.naam)} · ${esc(dg)} ${nl(c.d)} ${c.dd==='vm'?'voormiddag':'namiddag'}</h2><button class="btn" data-a="celsluit">Sluiten</button></div>
+  ${items.map(x=>{const d=x.dossier_id&&dos(x.dossier_id);return `<div class="ticket"><div class="between"><span><b>${esc(x.uur||'')}</b> ${esc(x.titel)}</span><span class="chip s-Vraag">${esc(x.soort)}</span></div>${d?`<button class="line" data-a="dossier" data-id="${d.id}"><span>${esc(klant(d).naam)} · ${esc(d.nummer)}</span><span class="small muted">${esc(d.gemeente||'')}</span></button>`:''}<button class="btn" data-a="agweg" data-id="${x.id}">Verwijderen</button></div>`}).join('')||'<p class="muted">Nog niets gepland.</p>'}
+  <form class="form" data-f="agenda"><label>Uur<input name="uur" type="text" placeholder="09:00" pattern="[0-2]?[0-9]:[0-5][0-9]"></label><label>Soort<select name="soort">${['Afspraak','Opmeting','Werfbezoek','Kantoor','Andere'].map(s=>`<option ${p.functie==='opmeter'&&s==='Opmeting'?'selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Wat<input name="titel" type="text" required placeholder="bv. toonzaalbezoek, opmeting"></label><label>Dossier (optioneel)<input name="dos" type="text" list="dosl" placeholder="Typ dossiernummer of klant"></label><datalist id="dosl">${S.dossiers.filter(d=>d.fase!=='Afgesloten').map(d=>`<option value="${esc(d.nummer)} · ${esc(klant(d).naam)}">`).join('')}</datalist>
+  <button class="btn primary">Afspraak toevoegen</button></form>`}
 
 function vLogin(fout){return `<div class="login"><div class="card"><h1>ERP schrijnwerk</h1><p class="muted">Testversie met verzonnen data</p><form class="form" data-f="login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Wachtwoord<input name="pw" type="password" required minlength="8" autocomplete="${S.authMode==='in'?'current-password':'new-password'}"></label><button class="btn primary">${S.authMode==='in'?'Aanmelden':'Account aanmaken'}</button></form>${fout?`<p style="color:#7F1712">${esc(fout)}</p>`:''}<button class="btn" data-a="authwissel">${S.authMode==='in'?'Eerste keer? Account aanmaken':'Ik heb al een account'}</button></div></div>`}
 
@@ -297,12 +308,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='print')print();
   else if(a==='naarweek'){S.wkSel=S.wpId;S.view='week';scrollTo(0,0);render()}
   else if(a==='wk'){const n=Number(b.dataset.n);S.week=n?plus(S.week,n):maandag(new Date());render()}
-  else if(a==='wksel'){S.wkSel=id;render()}
+  else if(a==='wksel'){S.wkSel=id;S.cel=null;render()}
   else if(a==='plan'){S.plan=!S.plan;render()}
   else if(a==='cel'){await cel(b.dataset.p,b.dataset.d,b.dataset.dd)}
   else if(a==='opmeting'){const d=dos(S.dossierId);await zet('dossiers',S.dossiers,d.id,{opmeting_af:!d.opmeting_af})}
   else if(a==='wpklaar'){const w=S.werkposten.find(x=>x.id===S.wpId);await zet('werkposten',S.werkposten,w.id,{klaar:!w.klaar})}
   else if(a==='nieuwewp')await nieuweWp(b.dataset.s);
+  else if(a==='celsluit'){S.cel=null;render()}
+  else if(a==='agweg'){await db(sb.from('agenda_items').delete().eq('id',id));S.agenda=S.agenda.filter(x=>x.id!==id);toast('Afspraak verwijderd');render()}
   else if(a==='klantedit'){S.klantEdit=!S.klantEdit;render()}
   else if(a==='tkopgelost'){const t=S.tickets.find(x=>x.id===id);await zet('tickets',S.tickets,id,{opgelost_op:t.opgelost_op?null:vandaag()});toast(t.opgelost_op?'Ticket opgelost':'Ticket heropend')}
   else if(a==='afspraakweg'){await db(sb.from('afspraken').delete().eq('id',id));S.afspraken=S.afspraken.filter(x=>x.id!==id);render()}
@@ -311,8 +324,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 }catch(err){console.error(err)}});
 
 async function cel(pid,dag,dd){const hier=S.planning.filter(x=>x.persoon_id===pid&&x.dag===dag&&x.dagdeel===dd);
-  if(!S.plan||!S.wkSel){if(hier.length){const i=hier.findIndex(x=>x.werkpost_id===S.wkSel);S.wkSel=hier[(i+1)%hier.length].werkpost_id;render()}return}
-  const p=S.personen.find(x=>x.id===pid);const doel=S.crew?S.personen.filter(x=>x.ploeg_id===p.ploeg_id&&!S.afwezig.some(a=>a.persoon_id===x.id&&a.dag===dag&&a.dagdeel===dd)):[p];
+  if(!S.plan||!S.wkSel){if(hier.length){const i=hier.findIndex(x=>x.werkpost_id===S.wkSel);S.wkSel=hier[(i+1)%hier.length].werkpost_id;S.cel=null}else{S.cel={p:pid,d:dag,dd};S.wkSel=null;S.plan=false}render();return}
+  const p=S.personen.find(x=>x.id===pid);const doel=S.crew&&p.ploeg_id?S.personen.filter(x=>x.ploeg_id===p.ploeg_id&&!S.afwezig.some(a=>a.persoon_id===x.id&&a.dag===dag&&a.dagdeel===dd)):[p];
   const staat=hier.some(x=>x.werkpost_id===S.wkSel);
   if(staat){const ids=S.planning.filter(x=>x.werkpost_id===S.wkSel&&x.dag===dag&&x.dagdeel===dd&&doel.some(q=>q.id===x.persoon_id)).map(x=>x.id);await db(sb.from('planning').delete().in('id',ids));S.planning=S.planning.filter(x=>!ids.includes(x.id))}
   else{const rij=doel.filter(q=>!S.planning.some(x=>x.werkpost_id===S.wkSel&&x.persoon_id===q.id&&x.dag===dag&&x.dagdeel===dd)).map(q=>({werkpost_id:S.wkSel,persoon_id:q.id,dag,dagdeel:dd}));const r=await db(sb.from('planning').insert(rij).select());S.planning.push(...r)}
@@ -362,6 +375,8 @@ document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)re
   if(f==='dorder'){const d=dos(S.dossierId);const[r]=await db(sb.from('orders').insert({bedrijf_id:d.bedrijf_id,dossier_id:d.id,naam:v.naam.trim(),soort:v.soort,leverancier_id:v.lev||null,leverancier:v.lev?levNaam(v.lev):null}).select());S.orders.push(r);toast('Order toegevoegd');render()}
   if(f==='ticket'){const d=dos(S.dossierId);const[r]=await db(sb.from('tickets').insert({bedrijf_id:d.bedrijf_id,dossier_id:d.id,soort:v.soort,omschrijving:v.oms.trim(),gemeld_op:vandaag(),betalend:!!v.bet}).select());S.tickets.push(r);toast('Ticket toegevoegd');render()}
   if(f==='nabest'){const t=S.tickets.find(x=>x.id===v.tid);const[r]=await db(sb.from('orders').insert({bedrijf_id:t.bedrijf_id,dossier_id:t.dossier_id,ticket_id:t.id,naam:v.naam.trim(),soort:t.soort==='Klacht'?'Klacht':'Extra',leverancier_id:v.lev||null,leverancier:v.lev?levNaam(v.lev):null}).select());S.orders.push(r);toast('Nabestelling toegevoegd');render()}
+  if(f==='agenda'){const c=S.cel,p=S.personen.find(x=>x.id===c.p);const nr=(v.dos||'').split(' · ')[0].trim();const d=nr?S.dossiers.find(x=>x.nummer===nr):null;if(nr&&!d){toast('Dossier '+nr+' niet gevonden',true);return}
+    const[r]=await db(sb.from('agenda_items').insert({bedrijf_id:p.bedrijf_id,persoon_id:p.id,dag:c.d,dagdeel:c.dd,uur:(v.uur||'').trim()||null,soort:v.soort,titel:v.titel.trim(),dossier_id:d?d.id:null}).select());S.agenda.push(r);toast('Afspraak toegevoegd');render()}
   if(f==='klant'){const d=dos(S.dossierId),k=klant(d);const n=x=>(x||'').trim()||null;
     const kw={naam:n(v.naam),gsm:n(v.gsm),telefoon:n(v.telefoon),email:n(v.email),facturatieadres:n(v.facturatieadres)};
     const kr=await db(sb.from('klanten').update(kw).eq('id',k.id).select());if(!kr.length){toast('Niet bewaard: alleen een admin of beheerder mag klantgegevens aanpassen',true);return}
