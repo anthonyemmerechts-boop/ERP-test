@@ -161,7 +161,15 @@ function vDossier(){const d=dos(S.dossierId);if(!d)return'<p>Dossier niet gevond
   const tabs=[['klant','Gegevens'],['opm','Opmeting'],['orders','Orders'+(nO?' ('+nO+')':'')],['plan','Planning'],['tickets','Tickets'+(nT?' ('+nT+')':'')]];
   const ak=actiesVan(d);let body='';const st=S.statussen.filter(s=>s.fase===d.fase).sort((a,b)=>a.volgorde-b.volgorde);
   const andere=S.dossiers.filter(x=>x.klant_id===d.klant_id&&x.id!==d.id);
-  if(S.tab==='klant')body=`<div class="columns"><section class="card col"><h2>Klant</h2>${[['Naam',k.naam],['Werfadres',d.werfadres],['Gemeente',d.gemeente],['Facturatieadres',k.facturatieadres],['Gsm',k.gsm],['Telefoon',k.telefoon],['E-mail',k.email]].map(([l,v])=>`<div class="field"><span class="muted">${l}</span><b>${esc(v||'—')}</b></div>`).join('')}
+  const magKlant=['beheerder','admin'].includes(S.profiel.rol);
+  const klantVelden=[['naam','Naam',k.naam,'text'],['gsm','Gsm',k.gsm,'tel'],['telefoon','Telefoon',k.telefoon,'tel'],['email','E-mail',k.email,'email'],['facturatieadres','Facturatieadres',k.facturatieadres,'text']];
+  const werfVelden=[['werfadres','Werfadres',d.werfadres,'text'],['gemeente','Gemeente',d.gemeente,'text']];
+  const klantBlok=magKlant&&S.klantEdit?`<form class="form" data-f="klant">${klantVelden.map(([n,l,v,t])=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v||'')}" ${n==='naam'?'required':''}></label>`).join('')}
+      <p class="small muted">Werf van dit dossier</p>${werfVelden.map(([n,l,v,t])=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v||'')}"></label>`).join('')}
+      <div class="row"><button class="btn primary">Gegevens bewaren</button><button class="btn" type="button" data-a="klantedit">Annuleren</button></div>
+      ${andere.length?`<p class="small muted">Naam, gsm, telefoon, e-mail en facturatieadres gelden voor alle ${andere.length+1} dossiers van deze klant. Het werfadres alleen voor dit dossier.</p>`:''}</form>`
+    :[...klantVelden,...werfVelden].map(([n,l,v])=>`<div class="field"><span class="muted">${l}</span><b>${esc(v||'—')}</b></div>`).join('')+(magKlant?`<button class="btn" data-a="klantedit">Gegevens aanpassen</button>`:`<p class="small muted">Klantgegevens worden aangepast door een admin of beheerder bij het goedzetten van het dossier.</p>`);
+  if(S.tab==='klant')body=`<div class="columns"><section class="card col"><h2>Klant</h2>${klantBlok}
     ${andere.length?`<div class="small muted">Andere dossiers van deze klant:</div>${andere.map(x=>`<button class="line" data-a="dossier" data-id="${x.id}"><span><b>${esc(x.nummer)}</b> · ${esc(x.omschrijving||'')}</span><span class="small muted">${esc(x.status||'')}</span></button>`).join('')}`:''}</section>
     <section class="card col"><h2>Dossier</h2><label class="between">Fase<select data-c="fase">${FASEN.map(f=>`<option ${f===d.fase?'selected':''}>${f}</option>`).join('')}</select></label>
     <label class="between">Status<select data-c="dstatus"><option value="">—</option>${st.map(s=>`<option ${s.naam===d.status?'selected':''}>${esc(s.naam)}</option>`).join('')}</select></label>
@@ -274,7 +282,7 @@ function render(){const a=document.getElementById('app');if(!S.user){a.innerHTML
   const y=scrollY;a.innerHTML=kop()+`<main>${v()}</main>`;scrollTo(0,y)}
 
 /* Acties */
-function open(id,tab,wp){S.view='dossier';S.dossierId=id;S.tab=tab||'klant';S.wpId=wp||null;S.q='';S.plan=false;try{const r=JSON.parse(localStorage.getItem('erp_recent')||'[]').filter(x=>x!==id);r.unshift(id);localStorage.setItem('erp_recent',JSON.stringify(r.slice(0,5)))}catch(e){}scrollTo(0,0);render()}
+function open(id,tab,wp){S.klantEdit=false;S.view='dossier';S.dossierId=id;S.tab=tab||'klant';S.wpId=wp||null;S.q='';S.plan=false;try{const r=JSON.parse(localStorage.getItem('erp_recent')||'[]').filter(x=>x!==id);r.unshift(id);localStorage.setItem('erp_recent',JSON.stringify(r.slice(0,5)))}catch(e){}scrollTo(0,0);render()}
 const zet=async(tabel,lijst,id,w)=>{const r=await db(sb.from(tabel).update(w).eq('id',id).select());if(!r.length){toast('Niet bewaard: geen toegang',true);throw new Error('geen rij')}Object.assign(lijst.find(x=>x.id===id),r[0]);render()};
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;try{
@@ -295,6 +303,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='opmeting'){const d=dos(S.dossierId);await zet('dossiers',S.dossiers,d.id,{opmeting_af:!d.opmeting_af})}
   else if(a==='wpklaar'){const w=S.werkposten.find(x=>x.id===S.wpId);await zet('werkposten',S.werkposten,w.id,{klaar:!w.klaar})}
   else if(a==='nieuwewp')await nieuweWp(b.dataset.s);
+  else if(a==='klantedit'){S.klantEdit=!S.klantEdit;render()}
   else if(a==='tkopgelost'){const t=S.tickets.find(x=>x.id===id);await zet('tickets',S.tickets,id,{opgelost_op:t.opgelost_op?null:vandaag()});toast(t.opgelost_op?'Ticket opgelost':'Ticket heropend')}
   else if(a==='afspraakweg'){await db(sb.from('afspraken').delete().eq('id',id));S.afspraken=S.afspraken.filter(x=>x.id!==id);render()}
   else if(a==='authwissel'){S.authMode=S.authMode==='in'?'nieuw':'in';S.authFout='';render()}
@@ -353,6 +362,10 @@ document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)re
   if(f==='dorder'){const d=dos(S.dossierId);const[r]=await db(sb.from('orders').insert({bedrijf_id:d.bedrijf_id,dossier_id:d.id,naam:v.naam.trim(),soort:v.soort,leverancier_id:v.lev||null,leverancier:v.lev?levNaam(v.lev):null}).select());S.orders.push(r);toast('Order toegevoegd');render()}
   if(f==='ticket'){const d=dos(S.dossierId);const[r]=await db(sb.from('tickets').insert({bedrijf_id:d.bedrijf_id,dossier_id:d.id,soort:v.soort,omschrijving:v.oms.trim(),gemeld_op:vandaag(),betalend:!!v.bet}).select());S.tickets.push(r);toast('Ticket toegevoegd');render()}
   if(f==='nabest'){const t=S.tickets.find(x=>x.id===v.tid);const[r]=await db(sb.from('orders').insert({bedrijf_id:t.bedrijf_id,dossier_id:t.dossier_id,ticket_id:t.id,naam:v.naam.trim(),soort:t.soort==='Klacht'?'Klacht':'Extra',leverancier_id:v.lev||null,leverancier:v.lev?levNaam(v.lev):null}).select());S.orders.push(r);toast('Nabestelling toegevoegd');render()}
+  if(f==='klant'){const d=dos(S.dossierId),k=klant(d);const n=x=>(x||'').trim()||null;
+    const kw={naam:n(v.naam),gsm:n(v.gsm),telefoon:n(v.telefoon),email:n(v.email),facturatieadres:n(v.facturatieadres)};
+    const kr=await db(sb.from('klanten').update(kw).eq('id',k.id).select());if(!kr.length){toast('Niet bewaard: alleen een admin of beheerder mag klantgegevens aanpassen',true);return}
+    Object.assign(k,kr[0]);await zet('dossiers',S.dossiers,d.id,{werfadres:n(v.werfadres),gemeente:n(v.gemeente)});S.klantEdit=false;toast('Klantgegevens bewaard');render()}
   if(f==='drive'){const u=(v.url||'').trim();if(u&&!/^https:\/\/drive\.google\.com\//.test(u)){toast('Plak een link die begint met https://drive.google.com/',true);return}await zet('dossiers',S.dossiers,S.dossierId,{drive_map:u||null});toast(u?'Klantenmap gekoppeld':'Link verwijderd')}
   if(f==='nieuw'){const el=Number(v.el),duur=Math.max(.5,Math.round(el*.27*2)/2);const[k]=await db(sb.from('klanten').insert({naam:v.naam.trim(),gsm:v.gsm,telefoon:v.telefoon,email:v.email,facturatieadres:v.fact||v.werf}).select());
     const[d]=await db(sb.from('dossiers').insert({klant_id:k.id,nummer:v.nummer.trim(),omschrijving:v.oms,werfadres:v.werf,gemeente:v.gemeente,btw:v.btw}).select());
