@@ -439,7 +439,10 @@ document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f)re
 }catch(err){console.error(err)}});
 
 /* Opstarten */
-async function na(session){S.user=session?.user||null;if(S.user){try{await laad()}catch(err){console.error(err);document.getElementById('app').innerHTML=`<div class="login"><div class="card"><h2>Laden mislukt</h2><p>${esc(err.message)}</p></div></div>`;return}}render()}
+async function na(session){S.user=session?.user||null;if(S.user){try{await laad();laatstGeladen=Date.now()}catch(err){console.error(err);document.getElementById('app').innerHTML=`<div class="login"><div class="card"><h2>Laden mislukt</h2><p>${esc(err.message)}</p></div></div>`;return}}render()}
 sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&S.user&&S.user.id===session?.user?.id)return;if(ev==='TOKEN_REFRESHED')return;setTimeout(()=>na(session),0)});
+/* Gegevens opnieuw ophalen als je terugkeert naar de app (na min. 1 minuut), zodat wijzigingen van collega's of imports zichtbaar worden */
+let laatstGeladen=Date.now();
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!S.user||Date.now()-laatstGeladen<60000)return;try{await laad();laatstGeladen=Date.now();if(!document.activeElement||!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))render()}catch(e){console.error(e)}});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
