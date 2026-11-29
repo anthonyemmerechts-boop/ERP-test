@@ -3,23 +3,28 @@
 <meta name="theme-color" content="#1E2428"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <title>ERP test</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--ink:#1E2428;--muted:#4A555C;--line:#CDD2CE;--soft:#E5E8E5;--bg:#EEF0ED;--blue:#1F4E79;--red:#A8201A;--green:#0F4A3E}
+:root{--ink:#1E2428;--muted:#4A555C;--line:#CDD2CE;--soft:#E5E8E5;--bg:#EEF0ED;--blue:#1F4E79;--red:#A8201A;--green:#0F4A3E;
+  --head-bg:#1E2428;--head-fg:#fff;--head-sub:#D5DADC;--head-on-bg:#fff;--head-on-fg:#1E2428;--head-line:transparent;--font:'IBM Plex Sans',system-ui,sans-serif;--font-kop:'IBM Plex Sans Condensed',sans-serif}
+body.merk{--muted:#4E5D6C;--line:#D3DCE5;--soft:#E8EEF4;--bg:#F2F5F8;--head-bg:#fff;--head-fg:var(--blue);--head-sub:#4E5D6C;--head-on-bg:var(--blue);--head-on-fg:#fff;--head-line:var(--blue);--font:'Open Sans',system-ui,sans-serif;--font-kop:'Montserrat',sans-serif}
+body.merk .card{border-radius:10px;box-shadow:0 1px 3px rgba(11,46,79,.08)}body.merk .btn{border-radius:999px}body.merk .btn.primary{box-shadow:0 2px 6px rgba(0,101,179,.25)}
+body.merk h1{font-weight:800;letter-spacing:-.01em;color:var(--ink)}body.merk .search input{background:#F2F5F8;border:1px solid var(--line);border-radius:999px;padding:0 16px}
+.brand img{height:40px;display:block}.brand .mk{font:800 24px/1 var(--font-kop);letter-spacing:-.02em}.brand .mk b{color:var(--head-fg)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 'IBM Plex Sans',system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--font)}
 button,select,input{font:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
-h1,h2,h3{margin:0}h1{font:700 30px/1.1 'IBM Plex Sans Condensed',sans-serif}h2{font-size:17px}h3{font-size:14px}
+h1,h2,h3{margin:0}h1{font:700 30px/1.1 var(--font-kop)}h2{font-size:17px}h3{font-size:14px}
 p{margin:0}
-header{position:relative;z-index:5;background:var(--ink);padding:10px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
-.brand{min-height:44px;padding:0;border:0;background:none;color:#fff;cursor:pointer;text-align:left;font:700 20px/1.1 'IBM Plex Sans Condensed',sans-serif}
-.brand small{display:block;font:400 12px 'IBM Plex Sans',sans-serif;color:#D5DADC}
+header{position:relative;z-index:5;background:var(--head-bg);border-bottom:3px solid var(--head-line);padding:10px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.brand{min-height:44px;padding:0;border:0;background:none;color:var(--head-fg);cursor:pointer;text-align:left;font:700 20px/1.1 var(--font-kop)}
+.brand small{display:block;font:400 12px var(--font);color:var(--head-sub);margin-top:2px}
 .search{position:relative;flex:1 1 280px;min-width:0}.search input{width:100%;min-height:44px;border:0}
 .hits{position:absolute;left:0;right:0;top:48px;background:#fff;border:1px solid #AEB5B0;border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 20px rgba(30,36,40,.25)}
 nav{display:flex;flex-wrap:wrap;gap:2px}
-.nav{min-height:44px;padding:8px 12px;font-weight:600;border:0;border-radius:6px;background:none;color:#fff;cursor:pointer;white-space:nowrap}.nav.on{background:#fff;color:var(--ink)}
+.nav{min-height:44px;padding:8px 12px;font-weight:600;border:0;border-radius:6px;background:none;color:var(--head-fg);cursor:pointer;white-space:nowrap}.nav.on{background:var(--head-on-bg);color:var(--head-on-fg)}body.merk .nav{border-radius:999px}
 main{padding:20px 24px 40px;display:flex;flex-direction:column;gap:16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .columns{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.col{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px}.wide{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
@@ -73,7 +78,7 @@ const SOORT_TICKET=['DNV','Afwerking','Klacht','Vraag'];
 const tkKlas={DNV:'s-Dnv',Afwerking:'s-Afwerking',Klacht:'s-Klacht',Vraag:'s-Vraag'};
 
 const S={user:null,profiel:null,view:'home',tab:'klant',dossierId:null,wpId:null,orderId:null,orderBack:'orders',ficheId:null,q:'',plan:false,crew:true,wkSel:null,week:maandag(new Date()),all:false,authMode:'in',tkFilter:'',tkAf:false,
-  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{},oEdit:{},lFase:'Klant',lStatus:'',lZoek:'',lSort:'nummer'};
+  klanten:[],dossiers:[],werkposten:[],todos:[],orders:[],planning:[],personen:[],ploegen:[],afwezig:[],bedrijf:null,taken:[],afspraken:[],tickets:[],leveranciers:[],statussen:[],agenda:[],cel:null,posities:[],onderdelen:[],open:{},oEdit:{},lFase:'Klant',lStatus:'',lZoek:'',lSort:'nummer'};
 
 /* Hulpjes */
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -106,13 +111,23 @@ function ticketSignaal(t){if(t.opgelost_op)return['Opgelost '+nl(t.opgelost_op),
   if(t.ingepland_op)return t.ingepland_op<vandaag()?['Datum voorbij, opgelost?','var(--red)']:['Ingepland '+nl(t.ingepland_op),'var(--blue)'];
   return['In te plannen','#8A4B08']}
 
+/* Huisstijl per bedrijf: kleuren, naam en logo komen uit de tabel bedrijven */
+function huisstijl(b){const body=document.body;if(!body||!document.documentElement)return;const r=document.documentElement.style;
+  if(b&&b.kleur_primair){body.classList.add('merk');r.setProperty('--blue',b.kleur_primair);if(b.kleur_donker)r.setProperty('--ink',b.kleur_donker);document.querySelector('meta[name=theme-color]')?.setAttribute('content',b.kleur_primair)}
+  else{body.classList.remove('merk');r.removeProperty('--blue');r.removeProperty('--ink')}
+  try{localStorage.setItem('erp_stijl',JSON.stringify(b?{merknaam:b.merknaam,ondertitel:b.ondertitel,kleur_primair:b.kleur_primair,kleur_donker:b.kleur_donker,logo_url:b.logo_url}:null))}catch(e){}}
+try{const m=JSON.parse(localStorage.getItem('erp_stijl')||'null');if(m)setTimeout(()=>{huisstijl(m);S.stijl=m;render()},0)}catch(e){}
+const merk=()=>S.bedrijf||S.stijl||null;
+const merkHtml=()=>{const b=merk();if(b&&b.logo_url)return `<img src="${esc(b.logo_url)}" alt="${esc(b.merknaam||'Logo')}">`;if(b&&b.merknaam)return `<span class="mk">${esc(b.merknaam)}</span>`;return 'ERP schrijnwerk'};
+const merkSub=()=>{const b=merk();return esc(b&&b.ondertitel||'Testversie met verzonnen data')};
+
 /* Gegevens laden */
 async function laad(){
   const t=n=>sb.from(n).select('*');
-  const [pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag,po,on]=await Promise.all([sb.from('profielen').select('*').eq('id',S.user.id),t('klanten'),t('dossiers'),t('werkposten'),t('todos'),t('orders'),t('planning'),t('personen'),t('ploegen'),t('afwezigheden'),t('taken'),t('afspraken'),t('tickets'),t('leveranciers'),t('dossierstatussen'),t('agenda_items'),t('posities'),t('positie_onderdelen')]);
-  const fout=[pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag,po,on].find(r=>r.error);if(fout)throw fout.error;
+  const [pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag,po,on,bd]=await Promise.all([sb.from('profielen').select('*').eq('id',S.user.id),t('klanten'),t('dossiers'),t('werkposten'),t('todos'),t('orders'),t('planning'),t('personen'),t('ploegen'),t('afwezigheden'),t('taken'),t('afspraken'),t('tickets'),t('leveranciers'),t('dossierstatussen'),t('agenda_items'),t('posities'),t('positie_onderdelen'),t('bedrijven')]);
+  const fout=[pr,kl,ds,wp,td,or,pl,pe,pg,af,ta,as,tk,lv,st,ag,po,on,bd].find(r=>r.error);if(fout)throw fout.error;
   S.profiel=pr.data[0]||null;S.klanten=kl.data;S.dossiers=ds.data.filter(d=>!d.gearchiveerd);S.werkposten=wp.data;S.todos=td.data;S.orders=or.data;S.planning=pl.data;S.personen=pe.data.filter(p=>p.actief);S.ploegen=pg.data;S.afwezig=af.data;S.taken=ta.data;S.afspraken=as.data;
-  S.tickets=tk.data.filter(x=>!x.gearchiveerd);S.leveranciers=lv.data;S.statussen=st.data;S.agenda=ag.data;S.posities=po.data.filter(x=>!x.gearchiveerd);S.onderdelen=on.data;
+  S.tickets=tk.data.filter(x=>!x.gearchiveerd);S.leveranciers=lv.data;S.statussen=st.data;S.agenda=ag.data;S.posities=po.data.filter(x=>!x.gearchiveerd);S.onderdelen=on.data;S.bedrijf=bd.data.find(b=>S.profiel&&b.id===S.profiel.bedrijf_id)||null;huisstijl(S.bedrijf);
 }
 
 /* Afgeleide acties: berekend uit wat er gebeurd is */
@@ -135,7 +150,7 @@ const gepland=w=>{const p=planVan(w.id);if(w.klaar)return'Afgerond';if(!p.length
 /* Schermen */
 function kop(){const nav=[['home','Dashboard'],['week','Agenda'],['lijsten','Lijsten'],['orders','Orders'],['tickets','Tickets'],['nieuw','Nieuw dossier']];
   const q=S.q.trim().toLowerCase();const hits=q?S.dossiers.filter(d=>(klant(d).naam+' '+d.nummer+' '+(d.gemeente||'')).toLowerCase().includes(q)).slice(0,8):[];
-  return `<header><button class="brand" data-a="go" data-v="home">ERP schrijnwerk<small>Testversie met verzonnen data</small></button>
+  return `<header><button class="brand" data-a="go" data-v="home">${merkHtml()}<small>${merkSub()}</small></button>
   <div class="search"><input id="q" type="text" aria-label="Zoek een dossier" placeholder="Zoek op klant, dossiernummer of gemeente" value="${esc(S.q)}" autocomplete="off">
   <div id="hits">${q?hitsHtml(hits):''}</div></div>
   <nav aria-label="Hoofdmenu">${nav.map(([v,l])=>`<button class="nav ${S.view===v?'on':''}" data-a="go" data-v="${v}">${l}</button>`).join('')}<button class="nav" data-a="uit">Afmelden</button></nav></header>`}
@@ -342,7 +357,7 @@ function agPaneel(agVan){const c=S.cel,p=S.personen.find(x=>x.id===c.p);if(!p)re
   <label>Wat<input name="titel" type="text" required placeholder="bv. toonzaalbezoek, opmeting"></label><label>Dossier (optioneel)<input name="dos" type="text" list="dosl" placeholder="Typ dossiernummer of klant"></label><datalist id="dosl">${S.dossiers.filter(d=>d.fase!=='Afgesloten').map(d=>`<option value="${esc(d.nummer)} · ${esc(klant(d).naam)}">`).join('')}</datalist>
   <button class="btn primary">Afspraak toevoegen</button></form>`}
 
-function vLogin(fout){return `<div class="login"><div class="card"><h1>ERP schrijnwerk</h1><p class="muted">Testversie met verzonnen data</p><form class="form" data-f="login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Wachtwoord<input name="pw" type="password" required minlength="8" autocomplete="${S.authMode==='in'?'current-password':'new-password'}"></label><button class="btn primary">${S.authMode==='in'?'Aanmelden':'Account aanmaken'}</button></form>${fout?`<p style="color:#7F1712">${esc(fout)}</p>`:''}<button class="btn" data-a="authwissel">${S.authMode==='in'?'Eerste keer? Account aanmaken':'Ik heb al een account'}</button></div></div>`}
+function vLogin(fout){return `<div class="login"><div class="card"><h1 style="color:var(--blue)">${merkHtml()}</h1><p class="muted">${merkSub()}</p><form class="form" data-f="login"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Wachtwoord<input name="pw" type="password" required minlength="8" autocomplete="${S.authMode==='in'?'current-password':'new-password'}"></label><button class="btn primary">${S.authMode==='in'?'Aanmelden':'Account aanmaken'}</button></form>${fout?`<p style="color:#7F1712">${esc(fout)}</p>`:''}<button class="btn" data-a="authwissel">${S.authMode==='in'?'Eerste keer? Account aanmaken':'Ik heb al een account'}</button></div></div>`}
 
 function render(){const a=document.getElementById('app');if(!S.user){a.innerHTML=vLogin(S.authFout);return}
   if(!S.profiel){a.innerHTML=`<div class="login"><div class="card"><h2>Geen toegang</h2><p>Dit e-mailadres is niet uitgenodigd.</p><button class="btn" data-a="uit">Afmelden</button></div></div>`;return}
